@@ -1,6 +1,6 @@
 import type { DbName } from "./sql-engine";
 
-type Section = { heading: string; text: string };
+type Section = { heading: string; text: string; sql?: string };
 type Lesson = {
   sections: Section[];
   sql?: string;
@@ -119,12 +119,15 @@ export const englishLessons: Record<string, Lesson> = {
   },
   "level-12": {
     sections: [
-      { heading: "Use one query inside another", text: "A scalar subquery supplies one value, such as an average. IN can check a list of results. A derived table is a subquery in FROM. A correlated subquery refers to a value from the outer row, for example an employee’s department. EXISTS checks whether a subquery finds any row." },
-      { heading: "Combine result sets", text: "UNION and UNION ALL stack result sets with the same number of columns in compatible positions. UNION removes duplicates and UNION ALL preserves them. For missing-match queries, prefer NOT EXISTS when an inner value could be NULL. A NULL in a NOT IN list can turn a would-be match into UNKNOWN." },
+      { heading: "Start with the school average", text: "Run the small query on its own. The sample database gives about 4.1833. Now you know what the outer query will receive.", sql: "SELECT AVG(gpa) AS school_avg\nFROM students;" },
+      { heading: "Show the average beside each student’s GPA", text: "Sketch three columns: name, GPA, and school average. Remove the inner semicolon, put the query in parentheses, and name the result school_avg. Rafi, Nusrat, and Fariha all get the same comparison value.", sql: "SELECT name, gpa,\n       (SELECT AVG(gpa) FROM students) AS school_avg\nFROM students\nORDER BY id;" },
+      { heading: "Use the average as a filter", text: "Think WHERE gpa > 4.1833. Then replace that number with the same subquery. The comparison uses the current, unrounded average.", sql: "SELECT name, gpa\nFROM students\nWHERE gpa > (SELECT AVG(gpa) FROM students)\nORDER BY gpa DESC;" },
+      { heading: "Find the IDs before looking up names", text: "Which teachers lead at least one other teacher? The first result is 1, 1, 2. Try DISTINCT to see the list as 1, 2.", sql: "SELECT head_id\nFROM teachers\nWHERE head_id IS NOT NULL\nORDER BY head_id;" },
+      { heading: "Turn the list into names with IN", text: "Sketch WHERE id IN (1, 2), then replace the list with the inner query. This finds হাসান স্যার and রুমানা ম্যাডাম. Duplicate IDs do not duplicate the outer rows.", sql: "SELECT name\nFROM teachers\nWHERE id IN (\n  SELECT head_id FROM teachers WHERE head_id IS NOT NULL\n)\nORDER BY id;" },
+      { heading: "Reverse the result with NOT IN", text: "The same list with NOT IN gives কামাল স্যার and শারমিন ম্যাডাম. Keep IS NOT NULL inside. A NULL in the list can make the filter UNKNOWN for a teacher who has no match.", sql: "SELECT name\nFROM teachers\nWHERE id NOT IN (\n  SELECT head_id FROM teachers WHERE head_id IS NOT NULL\n)\nORDER BY id;" },
+      { heading: "More patterns from this chapter", text: "A subquery in FROM acts like a table and needs an alias. A correlated subquery uses a column from the outer row. EXISTS checks for a match, and NOT EXISTS checks for no match. UNION stacks compatible results and removes duplicates." },
     ],
-    sql: "SELECT s.name\nFROM student AS s\nWHERE NOT EXISTS (\n  SELECT 1 FROM registered AS r\n  WHERE r.student_id = s.student_id\n);",
-    database: "q1-course",
-    practice: "Change the query to find students with at least one registration. Compare the result with a join when a student has several registrations.",
+    practice: "Find students whose math score is above the math average. Run the average query on its own first, sketch the filter using its result, then insert the subquery.",
   },
   "boss-2": {
     sections: [

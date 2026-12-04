@@ -142,8 +142,9 @@ export const summaries: Record<string, Summary> = {
   },
   "level-12": {
     points: [
+      "ছোট Query আলাদা চালাও, তার ফল একটা মান বা তালিকা ধরে বড় Query লেখো, তারপর সেই জায়গায় বন্ধনী দিয়ে ছোট Query বসাও।",
       "Subquery তিন রকম: একটা মান দেয় (Scalar), একটা তালিকা দেয় (`IN`), একটা টেবিল দেয় (Derived Table, Alias বাধ্যতামূলক)।",
-      "Correlated Subquery বাইরের Row-এর Column ব্যবহার করে, তাই প্রতিটা Row-এর জন্য চলে।",
+      "Correlated Subquery-র উত্তর বাইরের Row-এর Column-এর ওপর নির্ভর করে।",
       "`EXISTS` / `NOT EXISTS` শুধু দেখে অন্তত একটা Row আছে কি না।",
       "`UNION` ডুপ্লিকেট বাদ দেয়, `UNION ALL` রাখে আর দ্রুত; `WITH` (CTE) লম্বা Subquery-কে নাম দেয়।",
     ],

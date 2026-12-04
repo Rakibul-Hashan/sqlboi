@@ -1,18 +1,55 @@
 <Mission>
 - **Subquery**: একটা Query-র ভেতরে আরেকটা Query
 - তিন রকম Subquery: একটা মান দেয়, একটা তালিকা দেয়, পুরো একটা টেবিল দেয়
-- **Correlated Subquery**: ভেতরের Query বাইরের প্রতিটা Row-এর জন্য আলাদা করে চলে
+- **Correlated Subquery**: ভেতরের Query-র উত্তর বাইরের Row-এর ওপর নির্ভর করে
 - `EXISTS` / `NOT EXISTS`, আর `NOT IN`-এর ভয়ংকর `NULL` ফাঁদ
 - `UNION` আর `UNION ALL` দিয়ে দুই Query-র ফলাফল একসাথে
 </Mission>
 
-লেভেল ৭-এ একটা প্রশ্নের উত্তর অসম্পূর্ণ রেখেছিলাম: "যাদের GPA গড়ের বেশি, তারা কারা?" `WHERE gpa > AVG(gpa)` চলে না। কিন্তু প্রশ্নটা দুই ধাপে ভাঙা যায়: (১) গড় কত? (২) কারা তার বেশি? প্রথম প্রশ্নের Query-টা দ্বিতীয়টার ভেতরে বসিয়ে দিলেই হলো।
+**Subquery** মানে একটা Query-র ভেতরে বন্ধনী দিয়ে রাখা আরেকটা Query। লেখার সময় আগে ছোট প্রশ্নটার উত্তর বের করো। তারপর সেই উত্তরটা বড় Query-তে কোথায় লাগবে, সেটা ঠিক করো। চিন্তার এই পদ্ধতিটা [ভিডিওর Subquery walkthrough](https://youtu.be/i5acg3Hvu6g) থেকে নেওয়া। এখানে আমাদের বইয়ের স্কুলের উদাহরণ দিয়েই ধাপগুলো দেখব।
 
 <Note title="শুরুর আগে">
 জোন ২-এর খাতা লাগবে ([school-zone2.sql](/sql/school-zone2.sql))।
 </Note>
 
 ## একটা মান দেয় এমন Subquery (Scalar)
+
+### উদাহরণ ১: সবার GPA-র পাশে স্কুলের গড় দেখাও
+
+**ধাপ ১ — আগে গড়টা বের করি।** পুরো `students` টেবিলের পরিচিত GPA-গুলোর গড় কত?
+
+```sql
+SELECT AVG(gpa) AS school_avg
+FROM students;
+```
+
+উত্তর প্রায় **4.1833**। এখানে একটা Row-তে একটা মান পেয়েছি। ফারিহার GPA `NULL`, তাই `AVG` তাকে গড়ে ধরেনি।
+
+**ধাপ ২ — এবার বড় Query-টা ভাবি।** নাম, GPA আর স্কুলের গড়, এই তিনটা Column চাই। আপাতত কল্পনা করো, তৃতীয় Column-এ `4.1833 AS school_avg` বসিয়েছি। তাহলে রাফি, নুসরাত, ফারিহা, সবার Row-তেই একই গড় দেখাবে।
+
+**ধাপ ৩ — সংখ্যার জায়গায় ছোট Query-টা বসাই।** ছোট Query-র শেষের সেমিকোলন সরিয়ে বন্ধনী দাও। Alias-টা বন্ধনীর বাইরে রাখো। শেষ সেমিকোলনটা থাকবে পুরো Query-র শেষে।
+
+```sql
+SELECT name, gpa,
+       (SELECT AVG(gpa) FROM students) AS school_avg
+FROM students
+ORDER BY id;
+```
+
+ফলাফলের কয়েকটা Row (পড়ার সুবিধার জন্য গড়টা চার দশমিক পর্যন্ত দেখানো):
+
+| name | gpa | school_avg |
+| --- | --- | --- |
+| রাফি | 4.50 | 4.1833 |
+| নুসরাত | 5.00 | 4.1833 |
+| তানভীর | 3.75 | 4.1833 |
+| ফারিহা | NULL | 4.1833 |
+
+স্কুলে নতুন ছাত্র যোগ হলে বা কারও GPA বদলালে, Query আবার চালালেই নতুন গড় আসবে।
+
+### উদাহরণ ২: শুধু গড়ের বেশি GPA যাদের, তাদের দেখাও
+
+ছোট প্রশ্নটা আগেরটাই। **বড় প্রশ্নটা বদলেছে**। এখন আর গড়কে Column হিসেবে দেখাতে হবে না, গড় দিয়ে Row ছাঁকতে হবে। তাই মনে মনে `WHERE gpa > 4.1833` লেখো, তারপর ওই সংখ্যার জায়গায় আগের Subquery-টা বসাও।
 
 ```sql
 SELECT name, gpa
@@ -29,43 +66,56 @@ ORDER BY gpa DESC;
 | রাফি | 4.50 |
 | মীম | 4.25 |
 
-MySQL আগে বন্ধনীর ভেতরেরটা চালায় (উত্তর 4.183...), তারপর সেই সংখ্যা বসিয়ে বাইরেরটা। `SELECT`-এর ভেতরেও বসানো যায়:
+`SELECT`-এ বসালে মানটা **দেখাও**, `WHERE`-এ বসালে মানটা দিয়ে **ছাঁকো**। দুই ক্ষেত্রেই ছোট Query-র ফল একটা সংখ্যা ধরে চিন্তা করলেই লেখা সহজ হয়। MySQL কীভাবে Query চালাবে, সেটা তার execution plan ঠিক করে। এই উদাহরণে তুলনার জন্য আসল গড়টাই ব্যবহার হচ্ছে, দেখানোর জন্য লেখা `4.1833` নয়।
 
-```sql
-SELECT name, gpa,
-       (SELECT ROUND(AVG(gpa), 2) FROM students) AS school_avg,
-       ROUND(gpa - (SELECT AVG(gpa) FROM students), 2) AS diff
-FROM students
-WHERE class = 9;
-```
-
-| name | gpa | school_avg | diff |
-| --- | --- | --- | --- |
-| মীম | 4.25 | 4.18 | 0.07 |
-| সাদিয়া | 4.80 | 4.18 | 0.62 |
-| আরিফ | 2.90 | 4.18 | -1.28 |
-
-এমন Subquery-কে অবশ্যই **একটাই মান** (এক Row, এক Column) দিতে হবে; বেশি দিলে error: `Subquery returns more than 1 row`।
+এভাবে একটা মানের জায়গায় বসানো Subquery-কে **Scalar Subquery** বলে। এক Column থেকে সর্বোচ্চ এক Row দিতে পারে। কোনো Row না পেলে মানটা `NULL` হয়। একাধিক Row দিলে `Subquery returns more than 1 row` error আসে।
 
 ## তালিকা দেয় এমন Subquery: IN
 
-কোনো বিষয়ে ৬০-এর কম পেয়েছে, এমন ছাত্রদের নাম:
+### উদাহরণ ৩: কোন শিক্ষকের অধীনে অন্তত একজন শিক্ষক আছেন?
+
+**ধাপ ১ — আগে প্রধানদের ID খুঁজি।** `teachers.head_id`-তে একজন শিক্ষকের প্রধানের ID থাকে। আলাদা করে এই Query চালালে ID পাব, নাম নয়:
+
+```sql
+SELECT head_id
+FROM teachers
+WHERE head_id IS NOT NULL
+ORDER BY head_id;
+```
+
+ফল **1, 1, 2**। ID **1** দুবার আছে, কারণ হাসান স্যারের অধীনে দুজন শিক্ষক আছেন। তালিকাটা চোখে বুঝতে ডুপ্লিকেটগুলো বাদ দিয়ে দেখো:
+
+```sql
+SELECT DISTINCT head_id
+FROM teachers
+WHERE head_id IS NOT NULL
+ORDER BY head_id;
+```
+
+এবার শুধু **1, 2**।
+
+**ধাপ ২ — ওই ID-গুলোর নাম বের করি।** বড় Query-টা আগে মনে মনে লিখে ফেলো: `SELECT name FROM teachers WHERE id IN (1, 2)`।
+
+**ধাপ ৩ — হাতে লেখা তালিকার জায়গায় ছোট Query বসাই।**
 
 ```sql
 SELECT name
-FROM students
-WHERE id IN (SELECT student_id FROM marks WHERE score < 60);
+FROM teachers
+WHERE id IN (
+  SELECT head_id
+  FROM teachers
+  WHERE head_id IS NOT NULL
+)
+ORDER BY id;
 ```
 
-| name |
-| --- |
-| আরিফ |
-
-আরিফ দুটো বিষয়ে কম পেয়েছে, তবু নাম একবারই এসেছে। একই জিনিস JOIN দিয়ে লিখলে `DISTINCT` লাগত। এটা Subquery-র একটা সুবিধা: "আছে কি না" প্রশ্নে ডুপ্লিকেট আসে না।
+ফল **হাসান স্যার** আর **রুমানা ম্যাডাম**। চূড়ান্ত Query-তে `DISTINCT` লাগেনি। `IN` শুধু দেখে ID-টা তালিকায় আছে কি না, কতবার আছে সেটা দেখে না। তাই হাসান স্যারের নাম একবারই এসেছে।
 
 ## টেবিল দেয় এমন Subquery: Derived Table
 
-প্রতিটা ছাত্রের মোট নম্বর বের করে, তারপর সেই মোটগুলোর গড়:
+**ছোট প্রশ্ন:** প্রতিটা ছাত্রের মোট নম্বর কত? আগে বন্ধনীর ভেতরের `SELECT student_id, SUM(score) ... GROUP BY student_id` আলাদা চালাও। এতে একটা সংখ্যা বা শুধু ID-র তালিকা পাওনি। `student_id` আর `total` নিয়ে একটা ছোট টেবিল পেয়েছ।
+
+**বড় প্রশ্ন:** ওই `total` Column-এর গড় কত? মনে মনে ছোট টেবিলটার নাম `totals` ধরো। তাহলে বড় Query হলো `SELECT ROUND(AVG(total), 1) FROM totals`। এবার `FROM`-এ ছোট Query বসাও:
 
 ```sql
 SELECT ROUND(AVG(total), 1) AS avg_total
@@ -103,7 +153,7 @@ ORDER BY s.class;
 | সাদিয়া | 9 | 4.80 |
 | ইমরান | 10 | 4.00 |
 
-ভেতরের Query বাইরের `s.class` ব্যবহার করছে, তাই সেটা একবার না, **বাইরের প্রতিটা Row-এর জন্য একবার** চলে: "রাফির ক্লাসের সর্বোচ্চ কত? নুসরাতের ক্লাসের? ..."। সমান নম্বরে দুজন সেরা থাকলে দুজনই আসবে, যেটা `ORDER BY ... LIMIT 1` দিয়ে পাওয়া যায় না।
+আগের মতো ছোট প্রশ্ন আগে ধরো: “ক্লাস ৮-এর সর্বোচ্চ GPA কত?” আলাদা করে `SELECT MAX(gpa) FROM students WHERE class = 8` চালালে **5.00** পাবে। কিন্তু বাইরের Row যদি মীমের হয়, তখন ক্লাস **9** লাগবে। তাই চূড়ান্ত Query-তে স্থির `8`-এর জায়গায় `s.class` বসিয়েছি। এটিই **Correlated Subquery**। বাইরের Row বদলালে ছোট প্রশ্নটাও বদলায়। একই ক্লাসে সর্বোচ্চ GPA-তে দুজন থাকলে দুজনই আসবে।
 
 একই কৌশলে প্রতিটা বিষয়ের টপার:
 
@@ -154,7 +204,22 @@ WHERE NOT EXISTS (SELECT 1 FROM subjects sub WHERE sub.teacher_id = t.id);
 
 ## NOT IN-এর NULL ফাঁদ (বাস্তব উদাহরণ)
 
-লেভেল ৪-এ সতর্ক করেছিলাম। এবার আসল জায়গায় দেখি। কোন শিক্ষক কারো বিভাগীয় প্রধান **নন**?
+### উদাহরণ ৪: এবার উল্টোটা, কারও প্রধান নন কে?
+
+ছোট Query-র উত্তর আগের **1, 2**। এবার মনে মনে লিখো `WHERE id NOT IN (1, 2)`। তারপর আগের Subquery-টা **`IS NOT NULL`-সহ** বসাও:
+
+```sql
+SELECT name
+FROM teachers
+WHERE id NOT IN (
+  SELECT head_id
+  FROM teachers
+  WHERE head_id IS NOT NULL
+)
+ORDER BY id;
+```
+
+ফল **কামাল স্যার** আর **শারমিন ম্যাডাম**। এবার দেখি, ছোট Query থেকে `IS NOT NULL` বাদ দিলে কী হয়:
 
 ```sql
 SELECT name FROM teachers
@@ -380,8 +445,8 @@ WHERE NOT EXISTS (
 <Summary slug="level-12" />
 
 <Checkpoint questions={[
-  { q: "WHERE gpa > (SELECT AVG(gpa) FROM students) — ভেতরের Query কতবার চলে?", options: ["প্রতিটা Row-এর জন্য একবার", "একবার", "দুবার", "চলেই না"], answer: 1, why: "বাইরের কিছুর ওপর নির্ভর করে না, তাই একবার চালিয়ে মানটা বসিয়ে দেওয়া যায়।" },
-  { q: "Correlated Subquery কোনটা?", options: ["যেটা বাইরের Query-র Column ব্যবহার করে", "যেটা FROM-এ থাকে", "যেটা UNION ব্যবহার করে", "যেটা একটা মান দেয়"], answer: 0, why: "বাইরের Row-এর ওপর নির্ভর করে বলে প্রতিটা Row-এর জন্য আলাদা করে চলে।" },
+  { q: "WHERE gpa > (SELECT AVG(gpa) FROM students) — ছোট Query-র গড়টা কি বাইরের ছাত্র বদলালে বদলায়?", options: ["হ্যাঁ, প্রতিটা ছাত্রের জন্য আলাদা", "না, সবার জন্য স্কুলের একই গড়", "শুধু ক্লাস বদলালে", "শুধু GPA NULL হলে"], answer: 1, why: "ছোট Query বাইরের ছাত্রের কোনো Column ব্যবহার করে না।" },
+  { q: "Correlated Subquery কোনটা?", options: ["যেটা বাইরের Query-র Column ব্যবহার করে", "যেটা FROM-এ থাকে", "যেটা UNION ব্যবহার করে", "যেটা একটা মান দেয়"], answer: 0, why: "ছোট প্রশ্নটার উত্তর বাইরের Row-এর ওপর নির্ভর করে।" },
   { q: "id NOT IN (SELECT head_id FROM teachers) — head_id-তে একটা NULL থাকলে কী হয়?", options: ["NULL উপেক্ষা হয়", "কোনো Row আসে না", "Error", "সব Row আসে"], answer: 1, why: "প্রতিটা তুলনায় 'জানা নেই' ঢুকে যায়; NOT EXISTS ব্যবহার করো।" },
   { q: "UNION আর UNION ALL-এর পার্থক্য?", options: ["কোনো পার্থক্য নেই", "UNION ডুপ্লিকেট বাদ দেয়, UNION ALL রাখে", "UNION ALL শুধু সংখ্যায়", "UNION ALL ধীর"], answer: 1, why: "ডুপ্লিকেট খুঁজতে হয় না বলে UNION ALL দ্রুতও।" },
   { q: "FROM (SELECT ...) লিখলে MySQL-এ কী বাধ্যতামূলক?", options: ["WHERE", "একটা Alias", "ORDER BY", "LIMIT"], answer: 1, why: "'Every derived table must have its own alias'।" }
